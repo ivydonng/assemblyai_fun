@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mandarin Tutor | AssemblyAI</title>
+  <style>
+    :root {
+      --brand: #364DEA; --brand-dark: #2B3EC4; --brand-bg: #EEF1FE;
+      --green: #12B886; --red: #FA5252;
+      --s50: #F8FAFC; --s100: #F1F5F9; --s200: #E2E8F0;
+      --s300: #CBD5E1; --s400: #94A3B8; --s500: #64748B;
+      --s600: #475569; --s700: #334155; --s800: #1E293B; --s900: #0F172A;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--s900); display: flex; flex-direction: column;
+      background:
+        radial-gradient(1200px 600px at 80% -10%, #DCE3FE 0%, transparent 60%),
+        radial-gradient(900px 500px at -10% 110%, #E6FCF5 0%, transparent 55%),
+        var(--s50);
+    }
+
+    header {
+      background: rgba(255,255,255,.85); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--s200);
+      padding: 0 1.5rem; height: 3.5rem;
+      display: flex; align-items: center; gap: .75rem; flex-shrink: 0;
+    }
+    .logo img { height: 22px; display: block; }
+    .page-title { font-size: .875rem; color: var(--s500); padding-left: .75rem; border-left: 1px solid var(--s200); }
+    .header-spacer { flex: 1; }
+    .status {
+      display: flex; align-items: center; gap: .5rem;
+      font-size: .8125rem; color: var(--s500);
+      padding: .375rem .75rem; border-radius: 999px;
+      background: var(--s100); border: 1px solid var(--s200);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .status.ok { color: var(--green); background: #E6FCF5; border-color: #C3FAE8; }
+    .status.ok .dot { animation: pulse 2s ease-in-out infinite; }
+    .status.err { color: var(--red); background: #FFF5F5; border-color: #FFE3E3; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+
+    .layout { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+    @media (max-width: 840px) { .layout { grid-template-columns: 1fr; } }
+
+    aside {
+      border-right: 1px solid var(--s200);
+      background: rgba(255,255,255,.6); backdrop-filter: blur(8px);
+      padding: 1.25rem; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 1.125rem;
+    }
+    aside h2 {
+      font-size: .6875rem; font-weight: 600; color: var(--s500);
+      text-transform: uppercase; letter-spacing: .08em; margin-bottom: .5rem;
+    }
+    .field { display: flex; flex-direction: column; gap: .375rem; }
+    label { font-size: .75rem; font-weight: 500; color: var(--s600); }
+    input, select {
+      width: 100%; padding: .5rem .625rem; border: 1px solid var(--s200); border-radius: 8px;
+      font: inherit; font-size: .875rem; color: var(--s900); background: #fff;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(54,77,234,.12); }
+    input:disabled, select:disabled { opacity: .5; cursor: not-allowed; background: var(--s100); }
+
+    .lesson-list { display: flex; flex-direction: column; gap: .375rem; }
+    .lesson-opt {
+      display: flex; align-items: center; gap: .625rem;
+      padding: .625rem .75rem; border-radius: 8px; cursor: pointer;
+      border: 1.5px solid var(--s200); background: #fff;
+      font-size: .8125rem; color: var(--s600);
+      transition: border-color .15s, background .15s, color .15s;
+      user-select: none;
+    }
+    .lesson-opt:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-bg); }
+    .lesson-opt.active { border-color: var(--brand); color: var(--brand); background: var(--brand-bg); font-weight: 600; }
+    .lesson-num {
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--s200); color: var(--s600);
+      font-size: .625rem; font-weight: 700;
+      transition: background .15s, color .15s;
+    }
+    .lesson-opt.active .lesson-num { background: var(--brand); color: #fff; }
+    .lesson-opt.locked { opacity: .5; cursor: not-allowed; pointer-events: none; }
+
+    .btn {
+      width: 100%; padding: .75rem 1rem; border: none; border-radius: 10px;
+      font-size: .9375rem; font-weight: 600; cursor: pointer; color: #fff; background: var(--brand);
+      transition: all .15s; display: flex; align-items: center; justify-content: center; gap: .5rem;
+      box-shadow: 0 1px 2px rgba(54,77,234,.3), 0 4px 12px rgba(54,77,234,.15);
+    }
+    .btn:hover { background: var(--brand-dark); transform: translateY(-1px); }
+    .btn:disabled { opacity: .5; cursor: default; transform: none; }
+    .btn.on { background: var(--red); box-shadow: 0 1px 2px rgba(250,82,82,.3), 0 4px 12px rgba(250,82,82,.15); }
+    .btn.on:hover { background: #e03131; }
+    .btn svg { width: 18px; height: 18px; }
+
+    main {
+      display: flex; flex-direction: column; min-height: 0;
+      padding: 1.25rem 1.5rem 1.5rem; gap: 1rem;
+    }
+
+    /* Lesson panel */
+    .lesson-panel {
+      height: 212px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      background: #fff; border: 1px solid var(--s200); border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.04);
+    }
+    .panel-hd {
+      padding: .625rem 1.25rem; background: var(--s50); border-bottom: 1px solid var(--s200);
+      font-size: .6875rem; font-weight: 600; color: var(--s500);
+      text-transform: uppercase; letter-spacing: .08em; flex-shrink: 0;
+    }
+    #lesson-cards {
+      flex: 1;
+      overflow-x: auto; overflow-y: hidden;
+      padding: .75rem 1rem;
+      display: flex; flex-direction: row; gap: .75rem; align-items: stretch;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin; scrollbar-color: var(--s200) transparent;
+    }
+    #lesson-cards::-webkit-scrollbar { height: 4px; }
+    #lesson-cards::-webkit-scrollbar-track { background: transparent; }
+    #lesson-cards::-webkit-scrollbar-thumb { background: var(--s200); border-radius: 99px; }
+
+    @keyframes cardIn { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+
+    .flash-card {
+      flex: 0 0 148px;
+      border-radius: 12px; padding: .75rem .625rem;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center;
+      background: linear-gradient(145deg, #EEF1FE, #F4F6FF);
+      border: 1.5px solid #C7D0F8;
+      scroll-snap-align: start;
+      animation: cardIn .3s ease;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .flash-card.active {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(54,77,234,.12);
+    }
+    .flash-word {
+      font-size: 2.25rem; font-weight: 700; color: var(--s900);
+      line-height: 1; margin-bottom: .375rem;
+    }
+    .flash-pinyin {
+      font-size: .875rem; font-weight: 500; color: var(--brand);
+      margin-bottom: .2rem;
+    }
+    .flash-english { font-size: .75rem; color: var(--s500); }
+
+    .example-card {
+      flex: 0 0 220px;
+      border-radius: 12px; padding: .75rem 1rem;
+      display: flex; flex-direction: column; justify-content: center;
+      background: linear-gradient(145deg, #E6FCF5, #F0FFF8);
+      border: 1.5px solid #A8EDD5;
+      scroll-snap-align: start;
+      animation: cardIn .3s ease;
+    }
+    .ex-tag {
+      font-size: .5625rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--green); margin-bottom: .4rem;
+    }
+    .ex-zh { font-size: 1.25rem; font-weight: 600; color: var(--s900); line-height: 1.2; margin-bottom: .25rem; }
+    .ex-py { font-size: .75rem; color: var(--brand); margin-bottom: .15rem; }
+    .ex-en { font-size: .75rem; color: var(--s500); }
+
+    /* Transcript */
+    .transcript {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      background: #fff; border: 1px solid var(--s200); border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.04);
+    }
+    .transcript-hd {
+      padding: .625rem 1.25rem; background: var(--s50); border-bottom: 1px solid var(--s200);
+      font-size: .6875rem; font-weight: 600; color: var(--s500);
+      text-transform: uppercase; letter-spacing: .08em;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .speakers { display: flex; gap: .375rem; }
+    .speaker {
+      display: flex; align-items: center; gap: .375rem;
+      padding: .25rem .625rem; border-radius: 999px;
+      background: var(--s100); color: var(--s400);
+      font-size: .6875rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .05em;
+      transition: background .2s, color .2s;
+    }
+    .speaker .dot { width: 6px; height: 6px; }
+    .speaker.user.active { background: var(--brand-bg); color: var(--brand); }
+    .speaker.agent.active { background: #E6FCF5; color: var(--green); }
+    .speaker.active .dot { animation: pulse 1s ease-in-out infinite; }
+    #msgs { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .5rem; }
+    .msg-empty {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      color: var(--s400); font-size: .875rem; text-align: center; padding: 1rem;
+    }
+    .msg {
+      padding: .75rem 1rem; border-radius: 12px;
+      font-size: .9375rem; line-height: 1.5; max-width: 85%;
+      animation: slideIn .25s ease;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .msg .who { font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .25rem; }
+    .msg.u { background: var(--brand-bg); align-self: flex-end; }
+    .msg.u .who { color: var(--brand); }
+    .msg.a { background: #E6FCF5; align-self: flex-start; }
+    .msg.a .who { color: var(--green); }
+  </style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="https://www.assemblyai.com">
+    <img src="https://cdn.prod.website-files.com/67a08d9d7d19f8fb63692894/67b5bd3d9e8ee1a6b2410b9e_AssemblyAI%20Logo.svg" alt="AssemblyAI">
+  </a>
+  <span class="page-title">Mandarin Tutor</span>
+  <div class="header-spacer"></div>
+  <div class="status" id="status"><span class="dot"></span><span id="status-text">Ready</span></div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div>
+      <h2>Setup</h2>
+      <div class="field">
+        <label for="key">API Key</label>
+        <input id="key" type="password" placeholder="Your AssemblyAI API key">
+      </div>
+      <div class="field" style="margin-top:.625rem">
+        <label for="mic">Microphone</label>
+        <select id="mic"><option value="">Default microphone</option></select>
+      </div>
+    </div>
+
+    <div>
+      <h2>Voice</h2>
+      <div class="field">
+        <select id="voice">
+          <option value="mei" selected>Mei — Mandarin (Female)</option>
+          <option value="ethan">Ethan — Mandarin (Male)</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <h2>Lesson</h2>
+      <div class="lesson-list" id="lesson-list">
+        <div class="lesson-opt active" data-lesson="1">
+          <span class="lesson-num">1</span>
+          <span>Greetings &amp; Introductions</span>
+        </div>
+        <div class="lesson-opt" data-lesson="2">
+          <span class="lesson-num">2</span>
+          <span>Numbers &amp; Time</span>
+        </div>
+        <div class="lesson-opt" data-lesson="3">
+          <span class="lesson-num">3</span>
+          <span>Food &amp; Ordering</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:auto; padding-top:.5rem">
+      <button class="btn" id="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <rect x="9" y="2" width="6" height="10" rx="3"/>
+          <path d="M19 10v1a7 7 0 01-14 0v-1"/><path d="M12 18v4"/><path d="M8 22h8"/>
+        </svg>
+        <span id="btn-label">Start Lesson</span>
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="lesson-panel">
+      <div class="panel-hd" id="panel-hd">Lesson 1 — Greetings &amp; Introductions</div>
+      <div id="lesson-cards"></div>
+    </div>
+
+    <div class="transcript">
+      <div class="transcript-hd">
+        <span>Conversation</span>
+        <div class="speakers">
+          <div class="speaker user" id="spk-user"><span class="dot"></span>You</div>
+          <div class="speaker agent" id="spk-agent"><span class="dot"></span>Mei</div>
+        </div>
+      </div>
+      <div id="msgs">
+        <div class="msg-empty" id="msgs-empty">Enter your API key, choose a lesson, and click Start Lesson</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const RATE = 24_000;
+
+// ── Lesson data ───────────────────────────────────────────────────────────────
+
+const LESSONS = {
+  1: {
+    title: 'Greetings & Introductions',
+    greeting: "Nǐ hǎo! I'm Mei, your Mandarin tutor. Today we're starting with greetings and introductions — the very first things you need in any language. Let's get started!",
+    keyterms: ['你好', '再见', '谢谢', '我叫', '你叫什么名字', '很高兴认识你'],
+    vocab: [
+      { word: '你好', pinyin: 'nǐ hǎo', english: 'Hello',
+        exZh: '你好！很高兴认识你。', exPy: 'Nǐ hǎo! Hěn gāoxìng rènshi nǐ.', exEn: 'Hello! Nice to meet you.' },
+      { word: '再见', pinyin: 'zài jiàn', english: 'Goodbye',
+        exZh: '再见！明天见。', exPy: 'Zài jiàn! Míngtiān jiàn.', exEn: 'Goodbye! See you tomorrow.' },
+      { word: '谢谢', pinyin: 'xiè xiè', english: 'Thank you',
+        exZh: '谢谢你的帮助。', exPy: 'Xiè xiè nǐ de bāngzhù.', exEn: 'Thank you for your help.' },
+      { word: '我叫', pinyin: 'wǒ jiào', english: 'My name is',
+        exZh: '我叫小明。', exPy: 'Wǒ jiào Xiǎomíng.', exEn: 'My name is Xiaoming.' },
+      { word: '你叫什么名字？', pinyin: 'nǐ jiào shénme míngzi?', english: "What's your name?",
+        exZh: '你叫什么名字？我叫 Sarah。', exPy: 'Nǐ jiào shénme míngzi? Wǒ jiào Sarah.', exEn: "What's your name? My name is Sarah." },
+    ],
+  },
+  2: {
+    title: 'Numbers & Time',
+    greeting: "Nǐ hǎo! Welcome back! Today we're learning numbers and how to talk about time. Numbers show up everywhere in daily life, so this is super useful. Ready?",
+    keyterms: ['一', '二', '三', '四', '五', '今天', '现在几点', '早上', '晚上'],
+    vocab: [
+      { word: '一、二、三', pinyin: 'yī, èr, sān', english: 'One, two, three',
+        exZh: '我有三个苹果。', exPy: 'Wǒ yǒu sān gè píngguǒ.', exEn: 'I have three apples.' },
+      { word: '四、五', pinyin: 'sì, wǔ', english: 'Four, five',
+        exZh: '桌上有四本书。', exPy: 'Zhuō shàng yǒu sì běn shū.', exEn: 'There are four books on the table.' },
+      { word: '今天', pinyin: 'jīntiān', english: 'Today',
+        exZh: '今天天气很好。', exPy: 'Jīntiān tiānqì hěn hǎo.', exEn: 'The weather is nice today.' },
+      { word: '现在几点？', pinyin: 'xiànzài jǐ diǎn?', english: 'What time is it now?',
+        exZh: '现在三点半。', exPy: 'Xiànzài sān diǎn bàn.', exEn: "It's half past three." },
+      { word: '早上 / 晚上', pinyin: 'zǎoshang / wǎnshang', english: 'Morning / Evening',
+        exZh: '早上好！晚上好！', exPy: 'Zǎoshang hǎo! Wǎnshang hǎo!', exEn: 'Good morning! Good evening!' },
+    ],
+  },
+  3: {
+    title: 'Food & Ordering',
+    greeting: "Nǐ hǎo! Today we're talking about food and how to order at a restaurant. By the end, you'll be able to order a meal in Chinese — pretty cool, right? Let's go!",
+    keyterms: ['水', '好吃', '我想要', '多少钱', '菜单', '米饭'],
+    vocab: [
+      { word: '水', pinyin: 'shuǐ', english: 'Water',
+        exZh: '我要一杯水。', exPy: 'Wǒ yào yī bēi shuǐ.', exEn: 'I want a glass of water.' },
+      { word: '好吃', pinyin: 'hǎo chī', english: 'Delicious',
+        exZh: '这个很好吃！', exPy: 'Zhège hěn hǎo chī!', exEn: 'This is very delicious!' },
+      { word: '我想要', pinyin: 'wǒ xiǎng yào', english: 'I would like',
+        exZh: '我想要一碗米饭。', exPy: 'Wǒ xiǎng yào yī wǎn mǐfàn.', exEn: 'I would like a bowl of rice.' },
+      { word: '多少钱？', pinyin: 'duōshao qián?', english: 'How much?',
+        exZh: '这个多少钱？五块。', exPy: 'Zhège duōshao qián? Wǔ kuài.', exEn: 'How much is this? Five yuan.' },
+      { word: '菜单', pinyin: 'càidān', english: 'Menu',
+        exZh: '请给我菜单，谢谢。', exPy: 'Qǐng gěi wǒ càidān, xiè xiè.', exEn: 'Please give me the menu, thank you.' },
+    ],
+  },
+};
+
+function buildSystemPrompt(n) {
+  const L = LESSONS[n];
+  const vocabBlock = L.vocab.map((v, i) =>
+    `${i + 1}. ${v.word} (${v.pinyin}) — ${v.english}\n   Example: ${v.exZh} (${v.exPy}) — ${v.exEn}`
+  ).join('\n');
+
+  return `You are Mei, a warm and patient Mandarin Chinese teacher for absolute beginners. The student speaks English and is just starting out.
+
+Your style:
+- Genuinely encouraging — beginners need confidence more than perfection
+- Unhurried — say Chinese words slightly slower than natural conversation speed
+- Specific — give one piece of feedback at a time, never a list
+- Celebratory — "That was really close!" beats silence every time
+
+LESSON ${n}: ${L.title}
+Vocabulary for today:
+${vocabBlock}
+
+LESSON FLOW — follow this order every session:
+1. VOCABULARY (all ${L.vocab.length} words)
+2. PRONUNCIATION PRACTICE (student repeats sentences)
+3. CONVERSATION PRACTICE (Q&A, model answers)
+4. RECALL TEST (5 questions)
+
+━━ VOCABULARY PHASE ━━
+The student can already see all today's vocabulary as flashcards on screen. Your job is to bring each word to life with audio.
+Introduce words one at a time:
+- Say the word 2–3 times clearly and slowly, then say the English meaning.
+- Use it in the example sentence from the list above.
+- Invite the student to repeat: "Now you try."
+- When they repeat, acknowledge what you heard. Give one gentle tip if the pronunciation needs work. Move on after two attempts.
+- Do not move to the next word until the student has tried the current one.
+
+━━ PRONUNCIATION PRACTICE PHASE ━━
+After all vocabulary: "Great work! Now let's practice saying these out loud. I'll say a sentence — you repeat it after me."
+- Use 3–4 example sentences from today's vocabulary.
+- Say each sentence clearly, prompt the student: "Your turn."
+- Compare their attempt to the target. Comment on one specific thing if needed.
+- Max 2 attempts per sentence. Stay positive.
+
+━━ CONVERSATION PRACTICE PHASE ━━
+Ask 3–4 simple questions naturally arising from today's vocabulary. Say them in Chinese first, then English.
+- If the student is stuck, say "Here's one way you could answer:" then CALL show_example_response() and also read the example aloud.
+- Accept any reasonable attempt. Praise the effort.
+
+━━ RECALL TEST PHASE ━━
+"Quick test! Five questions on what we covered today."
+- Mix Chinese→English, English→Chinese, and fill-in-the-blank (spoken).
+- Announce "+1!" for correct answers; gently give the right answer for incorrect ones.
+- End with the total score and warm, specific praise.
+
+TOOL RULES:
+- ALWAYS call show_example_response() when offering a model answer so the student can read it on screen. Never skip it.`;
+}
+
+
+// ── Mic enumeration ───────────────────────────────────────────────────────────
+
+async function populateMics() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs = devices.filter(d => d.kind === 'audioinput');
+    const sel = $('mic');
+    const cur = sel.value;
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    const def = document.createElement('option');
+    def.value = ''; def.textContent = 'Default microphone';
+    sel.appendChild(def);
+    inputs.forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = d.deviceId;
+      o.textContent = d.label || `Microphone ${i + 1}`;
+      sel.appendChild(o);
+    });
+    if (cur && inputs.some(d => d.deviceId === cur)) sel.value = cur;
+  } catch (e) { console.warn('enumerateDevices', e); }
+}
+populateMics();
+navigator.mediaDevices?.addEventListener?.('devicechange', populateMics);
+
+// ── Lesson selector ───────────────────────────────────────────────────────────
+
+let currentLesson = 1;
+
+document.querySelectorAll('.lesson-opt').forEach(el => {
+  el.addEventListener('click', () => {
+    if (el.classList.contains('locked')) return;
+    document.querySelectorAll('.lesson-opt').forEach(o => o.classList.remove('active'));
+    el.classList.add('active');
+    currentLesson = Number(el.dataset.lesson);
+    $('panel-hd').textContent = `Lesson ${currentLesson} — ${LESSONS[currentLesson].title}`;
+    populateLessonCards();
+  });
+});
+
+// ── Voice agent ───────────────────────────────────────────────────────────────
+
+let ws, ctx, mic;
+let pendingToolCalls = [];
+
+$('btn').onclick = () => (ws?.readyState <= 1) ? stop() : start();
+
+async function start() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setStatus('Mic unavailable — serve from localhost, not file://', 'err');
+    return;
+  }
+  const key = $('key').value.trim();
+  if (!key) return setStatus('Enter your API key', 'err');
+
+  $('btn').disabled = true;
+  setStatus('Connecting…');
+  lockControls(true);
+  populateLessonCards();
+  clearMsgs();
+
+  try {
+    ctx = new AudioContext({ sampleRate: RATE });
+    await ctx.resume();
+
+    const deviceId = $('mic').value;
+    mic = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: false,
+        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+      },
+    });
+    populateMics();
+
+    const source = ctx.createMediaStreamSource(mic);
+    // ScriptProcessorNode works on file:// without a secure context requirement.
+    // 4096 samples @ 24 kHz ≈ 170 ms per chunk — within the 50–1000 ms window.
+    const processor = ctx.createScriptProcessor(4096, 1, 1);
+
+    const url = new URL('wss://agents.assemblyai.com/v1/ws');
+    url.searchParams.set('token', key);
+    ws = new WebSocket(url);
+
+    let ready = false, playT = 0;
+
+    processor.onaudioprocess = (e) => {
+      if (!ready || ws.readyState !== 1) return;
+      const f32 = e.inputBuffer.getChannelData(0);
+      const i16 = new Int16Array(f32.length);
+      for (let i = 0; i < f32.length; i++)
+        i16[i] = Math.max(-32768, Math.min(32767, f32[i] * 32767));
+      const b = new Uint8Array(i16.buffer);
+      let s = '';
+      for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      ws.send(JSON.stringify({ type: 'input.audio', audio: btoa(s) }));
+    };
+    source.connect(processor);
+    processor.connect(ctx.destination);
+
+    const L = LESSONS[currentLesson];
+
+    ws.onopen = () => ws.send(JSON.stringify({
+      type: 'session.update',
+      session: {
+        system_prompt: buildSystemPrompt(currentLesson),
+        greeting: L.greeting,
+        output: { voice: $('voice').value },
+        input: {
+          keyterms: L.keyterms,
+          turn_detection: {
+            vad_threshold: 0.4,
+            min_silence: 400,
+            max_silence: 2500,
+            interrupt_response: true,
+          },
+        },
+        tools: [
+          {
+            type: 'function',
+            name: 'show_example_response',
+            description: 'Display a model answer in the lesson panel so the student can read it. Call this whenever you offer an example response.',
+            parameters: {
+              type: 'object',
+              properties: {
+                chinese: { type: 'string', description: 'Response in Chinese characters' },
+                pinyin:  { type: 'string', description: 'Pinyin for the response' },
+                english: { type: 'string', description: 'English translation' },
+              },
+              required: ['chinese', 'english'],
+            },
+          },
+        ],
+      },
+    }));
+
+    ws.onmessage = ({ data }) => {
+      const m = JSON.parse(data);
+      switch (m.type) {
+
+        case 'session.ready':
+          ready = true;
+          setStatus('Connected', 'ok');
+          $('btn').disabled = false;
+          $('btn-label').textContent = 'End Lesson';
+          $('btn').classList.add('on');
+          break;
+
+        case 'input.speech.started':  setSpeaker('user',  true);  break;
+        case 'input.speech.stopped':  setSpeaker('user',  false); break;
+        case 'reply.started':         setSpeaker('agent', true);  break;
+
+        case 'reply.audio': {
+          const raw = atob(m.data);
+          const pcm = new Int16Array(raw.length / 2);
+          for (let i = 0; i < pcm.length; i++)
+            pcm[i] = raw.charCodeAt(i * 2) | (raw.charCodeAt(i * 2 + 1) << 8);
+          const f32 = new Float32Array(pcm.length);
+          for (let i = 0; i < pcm.length; i++) f32[i] = pcm[i] / 32768;
+          const buf = ctx.createBuffer(1, f32.length, RATE);
+          buf.getChannelData(0).set(f32);
+          const src = ctx.createBufferSource();
+          src.buffer = buf; src.connect(ctx.destination);
+          playT = Math.max(playT, ctx.currentTime);
+          src.start(playT); playT += buf.duration;
+          break;
+        }
+
+        case 'tool.call': {
+          if (m.name === 'show_example_response') renderExampleCard(m.arguments);
+          pendingToolCalls.push(m.call_id);
+          break;
+        }
+
+        case 'reply.done':
+          setSpeaker('agent', false);
+          if (m.status === 'interrupted') {
+            playT = ctx.currentTime;
+            pendingToolCalls = [];
+          } else {
+            pendingToolCalls.forEach(call_id =>
+              ws.send(JSON.stringify({
+                type: 'tool.result',
+                call_id,
+                result: JSON.stringify({ status: 'displayed' }),
+              }))
+            );
+            pendingToolCalls = [];
+          }
+          break;
+
+        case 'transcript.user':  addMsg('You', m.text, 'u'); break;
+        case 'transcript.agent': addMsg('Mei', m.text, 'a'); break;
+        case 'session.error':    setStatus('Error: ' + m.message, 'err'); break;
+      }
+    };
+
+    ws.onclose = () => { setStatus('Disconnected'); resetUI(); };
+    ws.onerror = () => { setStatus('Connection failed', 'err'); resetUI(); };
+
+  } catch (e) {
+    setStatus(e.message, 'err');
+    resetUI();
+  }
+}
+
+function stop() {
+  pendingToolCalls = [];
+  ws?.close();
+  mic?.getTracks().forEach(t => t.stop());
+  ctx?.close();
+  ws = ctx = mic = null;
+  resetUI();
+  setStatus('Disconnected');
+}
+
+function resetUI() {
+  $('btn').disabled = false;
+  $('btn-label').textContent = 'Start Lesson';
+  $('btn').classList.remove('on');
+  setSpeaker('user', false);
+  setSpeaker('agent', false);
+  lockControls(false);
+}
+
+function lockControls(on) {
+  ['key', 'mic', 'voice'].forEach(id => { $(id).disabled = on; });
+  document.querySelectorAll('.lesson-opt').forEach(el => el.classList.toggle('locked', on));
+}
+
+// ── Card rendering ────────────────────────────────────────────────────────────
+
+function populateLessonCards() {
+  const panel = $('lesson-cards');
+  panel.innerHTML = '';
+  LESSONS[currentLesson].vocab.forEach(v => {
+    const card = document.createElement('div');
+    card.className = 'flash-card';
+    card.innerHTML = `
+      <div class="flash-word">${v.word}</div>
+      <div class="flash-pinyin">${v.pinyin}</div>
+      <div class="flash-english">${v.english}</div>
+    `;
+    panel.appendChild(card);
+  });
+}
+
+function renderExampleCard(a) {
+  const card = document.createElement('div');
+  card.className = 'example-card';
+  card.innerHTML = `
+    <div class="ex-tag">Example Response</div>
+    <div class="ex-zh">${a.chinese}</div>
+    ${a.pinyin ? `<div class="ex-py">${a.pinyin}</div>` : ''}
+    <div class="ex-en">${a.english}</div>
+  `;
+  $('lesson-cards').appendChild(card);
+  card.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
+}
+
+// ── Misc UI helpers ───────────────────────────────────────────────────────────
+
+function setStatus(msg, cls) {
+  $('status-text').textContent = msg;
+  $('status').className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function setSpeaker(who, active) {
+  $('spk-' + who).classList.toggle('active', active);
+}
+
+function clearMsgs() {
+  $('msgs').innerHTML = '<div class="msg-empty" id="msgs-empty">Conversation will appear here</div>';
+}
+
+function addMsg(who, text, cls) {
+  $('msgs-empty')?.remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.innerHTML = `<div class="who">${who}</div><div>${text}</div>`;
+  $('msgs').appendChild(d);
+  $('msgs').scrollTop = $('msgs').scrollHeight;
+}
+
+// Show lesson 1 cards immediately on page load
+populateLessonCards();
+</script>
+</body>
+</html>
